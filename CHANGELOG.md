@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.0] - 2026-12-30
+## [Unreleased]\n\n### Fixed\n- Added a timeout and cleanup path when Android does not deliver a captured frame or the user stops projection.\n- Improved OCR parsing to join wrapped answer-choice lines and recognize parenthesized choice labels.\n- Fixed Chrome foreground tracking so the overlay can hide after Chrome moves to the background.\n- Updated setup and backend screens to describe the implemented capture/OCR flow accurately.\n\n## [0.4.0] - 2026-12-30
 
 ### Added
 - Explicit Android screen-capture consent flow using MediaProjection.
@@ -15,7 +15,7 @@
 - Screenshots are processed on-device; only extracted text and options are sent to the configured backend.
 - The app does not tap Chrome answer controls or submit answers.
 - OCR may fail on split/wrapped answer options or unusual page layouts; review all results.
-- Full device testing and a successful APK build are still required.
+- Full physical-device testing is still required; CI build verification is tracked in the repository Actions history.
 
 
 All notable project changes are documented here.
