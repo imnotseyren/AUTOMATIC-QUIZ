@@ -29,7 +29,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.util.regex.Pattern
 
 class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -114,12 +113,6 @@ class ScreenCaptureService : Service() {
                 imageToBitmap(image)
             } catch (error: Exception) {
                 image.close()
-                sendStatus("Could not read captured screen: " + (error.message ?: "unknown error"))
-                releaseCaptureResources()
-                stopSelf()
-                return@setOnImageAvailableListener
-            }
-            image.close()
                 sendStatus("Could not read captured screen: " + (error.message ?: "unknown error"))
                 releaseCaptureResources()
                 stopSelf()
