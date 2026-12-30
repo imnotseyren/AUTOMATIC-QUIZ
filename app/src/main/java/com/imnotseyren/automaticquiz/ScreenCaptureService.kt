@@ -36,8 +36,19 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var worker: HandlerThread? = null
-    private var workerHandler: Handler? = null
+    private var captureTimedOut = false
+    private var frameReceived = false
+    private val mainHandler = Handler(mainLooper)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val captureTimeout = Runnable {
+        if (!frameReceived) {
+            captureTimedOut = true
+            sendStatus("Screen capture timed out. Keep Chrome visible and try START again.")
+            releaseCaptureResources()
+            stopSelf()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,11 +83,18 @@ class ScreenCaptureService : Service() {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, resultData)
             projection?.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { /* Capture session ended; OCR result handling continues. */ }
-            }, Handler(mainLooper))
+                override fun onStop() {
+                    if (!frameReceived && !captureTimedOut) {
+                        sendStatus("Screen capture was stopped before a frame was received. Try START again.")
+                        releaseCaptureResources()
+                        stopSelf()
+                    }
+                }
+            }, mainHandler)
             startOneShotCapture()
         } catch (error: Exception) {
             sendStatus("Could not start screen capture: " + (error.message ?: "unknown error"))
+            releaseCaptureResources()
             stopSelf()
         }
         return START_NOT_STICKY
@@ -88,35 +106,38 @@ class ScreenCaptureService : Service() {
         val height = metrics.heightPixels.coerceAtLeast(1)
         val density = metrics.densityDpi
         worker = HandlerThread("quiz-screen-capture").also { it.start() }
-        workerHandler = Handler(worker!!.looper)
+        val workerHandler = Handler(worker!!.looper)
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         imageReader?.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            var bitmap: Bitmap? = null
             try {
-                val bitmap = imageToBitmap(image)
-                image.close()
-                virtualDisplay?.release()
-                virtualDisplay = null
-                imageReader?.setOnImageAvailableListener(null, null)
-                imageReader?.close()
-                imageReader = null
-                projection?.stop()
-                projection = null
-                worker?.quitSafely()
-                worker = null
-                recognize(bitmap)
+                bitmap = imageToBitmap(image)
             } catch (error: Exception) {
                 image.close()
                 sendStatus("Could not read captured screen: " + (error.message ?: "unknown error"))
+                releaseCaptureResources()
                 stopSelf()
+                return@setOnImageAvailableListener
             }
+            image.close()
+            frameReceived = true
+            mainHandler.removeCallbacks(captureTimeout)
+            releaseProjectionOnly()
+            reader.setOnImageAvailableListener(null, null)
+            reader.close()
+            imageReader = null
+            worker?.quitSafely()
+            worker = null
+            recognize(bitmap)
         }, workerHandler)
 
         virtualDisplay = projection?.createVirtualDisplay(
             "AutomaticQuizCapture", width, height, density,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             imageReader?.surface, null, workerHandler
-        )
+        ) ?: throw IOException("Android did not create a virtual display.")
+        mainHandler.postDelayed(captureTimeout, CAPTURE_TIMEOUT_MS)
     }
 
     private fun imageToBitmap(image: Image): Bitmap {
@@ -182,22 +203,29 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    private fun parseQuestion(raw: String): Pair<String, Map<String, String>> {
+    internal fun parseQuestion(raw: String): Pair<String, Map<String, String>> {
         val choices = linkedMapOf<String, String>()
-        val lines = raw.lines()
-        val optionPattern = Pattern.compile("^\\s*([A-D])\\s*[).:\\-]\\s*(.+)$", Pattern.CASE_INSENSITIVE)
         val questionLines = mutableListOf<String>()
-        for (line in lines) {
+        var currentChoice: String? = null
+        val optionPattern = Pattern.compile("^\\s*(?:\\(([A-D])\\)|([A-D])\\s*[).:\\-])\\s*(.*)$", Pattern.CASE_INSENSITIVE)
+
+        for (rawLine in raw.lines()) {
+            val line = rawLine.trim()
             val match = optionPattern.matcher(line)
-            if (match.find()) {
-                val letter = match.group(1).uppercase()
-                val value = match.group(2).trim()
-                if (value.isNotBlank()) choices[letter] = value
-            } else {
-                questionLines.add(line.trim())
+            if (match.matches()) {
+                val letter = (match.group(1) ?: match.group(2)).uppercase()
+                val value = match.group(3).trim()
+                currentChoice = letter
+                choices[letter] = value
+            } else if (currentChoice != null && line.isNotBlank()) {
+                // OCR often wraps long answer choices onto the next line.
+                choices[currentChoice] = listOf(choices[currentChoice].orEmpty(), line)
+                    .filter { it.isNotBlank() }.joinToString(" ").take(1000)
+            } else if (line.isNotBlank()) {
+                questionLines.add(line)
             }
         }
-        return Pair(questionLines.filter { it.isNotBlank() }.joinToString("\n"), choices)
+        return Pair(questionLines.joinToString("\\n").take(6000), choices)
     }
 
     private fun sendStatus(message: String) {
@@ -205,15 +233,32 @@ class ScreenCaptureService : Service() {
     }
 
     private fun sendAnswer(answer: PracticeAnswer) {
-        val message = "Suggested answer: ${answer.answer} • ${answer.confidence} confidence\n${answer.explanation}"
+        val message = "Suggested answer: ${answer.answer} • ${answer.confidence} confidence\\n${answer.explanation}"
         sendBroadcast(Intent(ACTION_RESULT).setPackage(packageName).putExtra(EXTRA_MESSAGE, message))
     }
 
-    override fun onDestroy() {
+    private fun releaseProjectionOnly() {
         virtualDisplay?.release()
-        imageReader?.close()
+        virtualDisplay = null
         projection?.stop()
+        projection = null
+    }
+
+    private fun releaseCaptureResources() {
+        mainHandler.removeCallbacks(captureTimeout)
+        virtualDisplay?.release()
+        virtualDisplay = null
+        try { imageReader?.setOnImageAvailableListener(null, null) } catch (_: Exception) { }
+        imageReader?.close()
+        imageReader = null
+        projection?.stop()
+        projection = null
         worker?.quitSafely()
+        worker = null
+    }
+
+    override fun onDestroy() {
+        releaseCaptureResources()
         scope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -233,5 +278,6 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL = "automatic_quiz_capture"
         private const val NOTIFICATION_ID = 4102
+        private const val CAPTURE_TIMEOUT_MS = 8_000L
     }
 }
