@@ -77,6 +77,17 @@ class ChromeOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun requestCapturePermission() {
+        try {
+            startActivity(
+                Intent(this, CapturePermissionActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            status?.text = "Could not open screen-capture permission. Open the app and try again."
+        }
+    }
+
     private fun foregroundPackage(): String? {
         val manager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val end = System.currentTimeMillis()
@@ -127,12 +138,7 @@ class ChromeOverlayService : Service() {
                 answerRow?.visibility = if (active) View.VISIBLE else View.GONE
                 if (active) {
                     status?.text = "Waiting for screen-capture approval…"
-                    try {
-                        startActivity(Intent(this@ChromeOverlayService, CapturePermissionActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } catch (_: Exception) {
-                        status?.text = "Could not open screen-capture permission."
-                    }
+                    requestCapturePermission()
                 } else {
                     status?.text = "Assistant paused"
                     stopService(Intent(this@ChromeOverlayService, ScreenCaptureService::class.java))
@@ -143,7 +149,8 @@ class ChromeOverlayService : Service() {
 
         val statusView = TextView(this).apply {
             text = "Assistant paused"
-            textSize = 10f
+            textSize = 11f
+            maxLines = 8
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(6, 6, 6, 6)
         }
@@ -166,7 +173,14 @@ class ChromeOverlayService : Service() {
         controls.addView(choices)
         controls.addView(Button(this).apply {
             text = "NEXT"
-            setOnClickListener { status?.text = "Ready for the next practice question" }
+            setOnClickListener {
+                if (active) {
+                    status?.text = "Requesting permission for the next capture…"
+                    requestCapturePermission()
+                } else {
+                    status?.text = "Tap START before capturing a question."
+                }
+            }
         })
         root.addView(controls)
 
@@ -198,7 +212,7 @@ class ChromeOverlayService : Service() {
         })
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            (260 * resources.displayMetrics.density).toInt(),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
