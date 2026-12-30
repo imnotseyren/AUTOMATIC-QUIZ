@@ -8,7 +8,7 @@ An Android utility for personal book and practice questions.
 - User-started Chrome-only floating overlay with START/STOP and A/B/C/D/NEXT controls.
 - Android MediaProjection consent activity and one-shot screen capture foreground service.
 - On-device ML Kit text recognition (OCR).
-- Extraction of question text and A–D answer options, including continuation lines for wrapped choices.\n- Capture timeout and cleanup when Android stops or fails to deliver a frame.
+- Extraction of question text and A–D answer options, including continuation lines for wrapped choices.\n- Capture timeout and cleanup when Android stops or fails to deliver a frame.\n- The floating panel hides only while the screenshot is taken, then returns while OCR and the backend request continue.
 - Gemini backend HTTP client and backend URL health-check settings screen.
 - Cloudflare Worker source using a server-side Gemini API secret.
 
@@ -29,7 +29,7 @@ An account owner must deploy the Worker and configure its `GEMINI_API_KEY` secre
 
 ## Current limitations
 
-- OCR parsing is intentionally basic. Options that wrap onto following lines, unusual layouts, images, tables, or low-resolution text may not parse correctly.
+- OCR parsing supports standard A–D labels and wrapped option lines, with unit tests for common layouts. Unusual layouts, images, tables, handwritten text, or low-resolution text may still fail.
 - Screen capture is one-shot per START action; Android requires user consent for each capture session.
 - The backend must be deployed and configured before live Gemini answers work.
 - GitHub Actions has successfully built and uploaded the v0.4.0 debug APK. Physical-device testing is still required.
