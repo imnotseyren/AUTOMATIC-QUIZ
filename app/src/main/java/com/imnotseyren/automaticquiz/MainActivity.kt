@@ -121,7 +121,7 @@ private fun ChromeOverlaySetupScreen() {
 
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Current build note: START and A/B/C/D/NEXT are floating UI controls. Screen capture, OCR-to-AI solving, and answer automation are not connected yet. No question content is sent online in this build."
+                    "START requests Android screen-capture permission, captures one frame, and runs OCR on-device. If a Gemini backend is configured, only recognized question text and choices are sent for a suggested answer. The app never taps or submits answers for you."
                 )
             }
         }
