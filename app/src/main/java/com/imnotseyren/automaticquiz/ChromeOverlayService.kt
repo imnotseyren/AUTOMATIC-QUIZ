@@ -29,14 +29,12 @@ class ChromeOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlay: LinearLayout? = null
     private var active = false
-    private var selected = "—"
     private var status: TextView? = null
     private var answerRow: LinearLayout? = null
 
     private val monitor = object : Runnable {
         override fun run() {
-            val chromeIsForeground = foregroundPackage() == CHROME_PACKAGE
-            if (chromeIsForeground) showOverlay() else removeOverlay()
+            if (foregroundPackage() == CHROME_PACKAGE) showOverlay() else removeOverlay()
             handler.postDelayed(this, 1200L)
         }
     }
@@ -71,11 +69,10 @@ class ChromeOverlayService : Service() {
         var latestTime = 0L
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if ((event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
-                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                  event.eventType == UsageEvents.Event.ACTIVITY_RESUMED)) &&
-                event.timeStamp >= latestTime
-            ) {
+            val foregroundEvent = event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    event.eventType == UsageEvents.Event.ACTIVITY_RESUMED)
+            if (foregroundEvent && event.timeStamp >= latestTime) {
                 latestTime = event.timeStamp
                 latestPackage = event.packageName
             }
@@ -98,6 +95,7 @@ class ChromeOverlayService : Service() {
             setPadding(8, 4, 8, 8)
         }
         root.addView(dragHandle)
+
         val start = Button(this).apply {
             text = "START"
             setOnClickListener {
@@ -109,40 +107,34 @@ class ChromeOverlayService : Service() {
         }
         root.addView(start)
 
-        status = TextView(this).apply {
+        val statusView = TextView(this).apply {
             text = "Assistant paused"
             textSize = 10f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(6, 6, 6, 6)
         }
-        root.addView(status)
+        status = statusView
+        root.addView(statusView)
 
-        answerRow = LinearLayout(this).apply {
+        val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
-        val choices = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
+        answerRow = controls
+        val choices = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("A", "B", "C", "D").forEach { letter ->
             choices.addView(Button(this).apply {
                 text = letter
                 minWidth = 42
-                setOnClickListener {
-                    selected = letter
-                    status?.text = "Selected $letter"
-                }
+                setOnClickListener { status?.text = "Selected $letter" }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        answerRow?.addView(choices)
-        answerRow?.addView(Button(this).apply {
+        controls.addView(choices)
+        controls.addView(Button(this).apply {
             text = "NEXT"
-            setOnClickListener {
-                selected = "—"
-                status?.text = "Ready for the next practice question"
-            }
+            setOnClickListener { status?.text = "Ready for the next practice question" }
         })
-        root.addView(answerRow)
+        root.addView(controls)
 
         dragHandle.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
@@ -150,7 +142,8 @@ class ChromeOverlayService : Service() {
             private var initialX = 0
             private var initialY = 0
             override fun onTouch(view: View, event: MotionEvent): Boolean {
-                val params = overlay?.layoutParams as? WindowManager.LayoutParams ?: return false
+                val currentOverlay = overlay ?: return false
+                val params = currentOverlay.layoutParams as? WindowManager.LayoutParams ?: return false
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
                         startX = event.rawX.toInt()
@@ -162,7 +155,7 @@ class ChromeOverlayService : Service() {
                     MotionEvent.ACTION_MOVE -> {
                         params.x = initialX - (event.rawX.toInt() - startX)
                         params.y = initialY + (event.rawY.toInt() - startY)
-                        windowManager?.updateViewLayout(overlay, params)
+                        windowManager?.updateViewLayout(currentOverlay, params)
                         return true
                     }
                 }
