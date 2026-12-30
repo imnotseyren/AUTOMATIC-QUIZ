@@ -1,37 +1,49 @@
 # AUTOMATIC-QUIZ
 
-An Android practice-question assistant built around a focused 10-question study session.
+An Android utility for working through personal book and practice questions.
 
-## Current implementation scope
+## Current implementation
 
-- Single Android app (Kotlin + Jetpack Compose).
-- A/B/C/D and NEXT controls are movable within the app's practice workspace.
-- A fixed 1–10 session tracker stops at question 10.
-- Practice questions are rendered inside the app and analyzed locally with on-device OCR (ML Kit) from the app's own practice screen.
-- A compact answer/explanation panel is designed for fast feedback; uncertain OCR must be reported as unclear rather than guessed.
-- Learners select answers themselves. NEXT is a manual action.
-- No cross-app screen surveillance, automatic answer tapping, or automatic submission on live school assessments.
+- Kotlin + Jetpack Compose Android app.
+- User-started foreground service for a floating panel over Google Chrome only.
+- The service checks the foreground app and removes the panel when Chrome is not active.
+- The panel has a draggable handle, START/STOP, A/B/C/D, and NEXT controls.
+- Setup screen guides the user through Android's overlay and usage-access permissions.
+- A persistent notification is shown while the overlay service runs.
 
-## Project status
+## Current limitations
 
-Initial repository setup. Source files, build configuration, and verification notes are being added in the first implementation commit.
+This is an early overlay milestone, not the completed automatic assistant.
 
-## Requirements
+- The floating controls currently change the panel's local UI state; they do not tap Chrome page controls.
+- MediaProjection screen capture is not yet connected.
+- ML Kit OCR is not yet connected to Chrome screen content.
+- Online Gemini question solving is not yet connected.
+- Automatic answer selection and automatic NEXT behavior are not implemented.
+- No question text or screenshots are uploaded in this build.
+
+## Online AI security
+
+The planned online AI integration uses a backend proxy. Do not put a Gemini API key in the Android app, APK, or GitHub repository. Google warns that client-side mobile apps can expose API keys and recommends keeping credentials on a trusted backend. A backend must be configured before online solving can work.
+
+## Build requirements
 
 - Android Studio with Android SDK 35
 - JDK 17
-- Android device or emulator running Android 8.0 (API 26) or newer
+- Android 8.0 (API 26) or newer
 
-## Build
-
-Open this repository in Android Studio and run the `app` configuration. Or use:
+Build with:
 
 ```bash
-./gradlew assembleDebug
+gradle assembleDebug
 ```
 
 A successful build produces `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Privacy
+## Permissions
 
-Question recognition is intended to run on practice content displayed inside this app. No account credentials or quiz data should be collected. Any future network AI provider must be opt-in and documented before use.
+The app requires:
+- Display over other apps, to show the floating controls.
+- Usage access, to detect whether Chrome is the foreground app.
+
+The user starts and stops the service from the app. A persistent notification indicates when it is running.
