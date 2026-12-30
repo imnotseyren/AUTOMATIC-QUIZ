@@ -121,7 +121,6 @@ export default {
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: {
-              temperature: 0.2,
               maxOutputTokens: 512,
               responseMimeType: "application/json"
             }
