@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -57,7 +56,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AutomaticQuizApp() {
-    val context = LocalContext.current
     val rootView = LocalView.current
     var index by remember { mutableIntStateOf(0) }
     var selected by remember { mutableIntStateOf(-1) }
@@ -77,6 +75,7 @@ private fun AutomaticQuizApp() {
         )
     ) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFFF7F5FC)) {
+            Box(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -208,6 +207,8 @@ private fun AutomaticQuizApp() {
                     ) { Text("NEXT") }
                 }
             }
+            }
+
         }
     }
 }
