@@ -120,6 +120,12 @@ class ScreenCaptureService : Service() {
             }
             image.close()
             frameReceived = true
+            // The screenshot is now safely in memory; restore the panel while OCR/AI runs.
+            sendBroadcast(
+                Intent(ChromeOverlayService.ACTION_CAPTURE_VISIBILITY)
+                    .setPackage(packageName)
+                    .putExtra(ChromeOverlayService.EXTRA_CAPTURE_HIDDEN, false)
+            )
             mainHandler.removeCallbacks(captureTimeout)
             releaseProjectionOnly()
             reader.setOnImageAvailableListener(null, null)
