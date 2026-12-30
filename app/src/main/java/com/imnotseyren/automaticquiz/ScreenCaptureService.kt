@@ -72,7 +72,7 @@ class ScreenCaptureService : Service() {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, resultData)
             projection?.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { stopSelf() }
+                override fun onStop() { /* Capture session ended; OCR result handling continues. */ }
             }, Handler(mainLooper))
             startOneShotCapture()
         } catch (error: Exception) {
