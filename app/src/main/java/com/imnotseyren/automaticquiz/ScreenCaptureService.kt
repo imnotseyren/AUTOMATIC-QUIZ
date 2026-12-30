@@ -203,29 +203,31 @@ class ScreenCaptureService : Service() {
         }
     }
 
-    internal fun parseQuestion(raw: String): Pair<String, Map<String, String>> {
-        val choices = linkedMapOf<String, String>()
-        val questionLines = mutableListOf<String>()
-        var currentChoice: String? = null
-        val optionPattern = Pattern.compile("^\\s*(?:\\(([A-D])\\)|([A-D])\\s*[).:\\-])\\s*(.*)$", Pattern.CASE_INSENSITIVE)
-
-        for (rawLine in raw.lines()) {
-            val line = rawLine.trim()
-            val match = optionPattern.matcher(line)
-            if (match.matches()) {
-                val letter = (match.group(1) ?: match.group(2)).uppercase()
-                val value = match.group(3).trim()
-                currentChoice = letter
-                choices[letter] = value
-            } else if (currentChoice != null && line.isNotBlank()) {
-                // OCR often wraps long answer choices onto the next line.
-                choices[currentChoice] = listOf(choices[currentChoice].orEmpty(), line)
-                    .filter { it.isNotBlank() }.joinToString(" ").take(1000)
-            } else if (line.isNotBlank()) {
-                questionLines.add(line)
+    private fun solveRecognizedText(ocrText: String) {
+        val parsed = QuestionTextParser.parse(ocrText)
+        if (parsed.second.size < 2) {
+            sendStatus("Text captured, but I couldn't identify at least two A–D choices. Keep the whole question and choices visible.")
+            stopSelf()
+            return
+        }
+        val baseUrl = GeminiBackendClient.savedBaseUrl(this)
+        if (baseUrl.isBlank()) {
+            sendStatus("OCR succeeded. Add your deployed Gemini backend URL in app settings.")
+            stopSelf()
+            return
+        }
+        scope.launch {
+            try {
+                val answer = withContext(Dispatchers.IO) {
+                    GeminiBackendClient.solve(baseUrl, parsed.first, parsed.second)
+                }
+                sendAnswer(answer)
+            } catch (error: Exception) {
+                sendStatus("AI request failed: " + (error.message ?: "unknown error"))
+            } finally {
+                stopSelf()
             }
         }
-        return Pair(questionLines.joinToString("\\n").take(6000), choices)
     }
 
     private fun sendStatus(message: String) {
