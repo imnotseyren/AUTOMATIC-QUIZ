@@ -206,7 +206,7 @@ class ScreenCaptureService : Service() {
     }
 
     private fun sendAnswer(answer: PracticeAnswer) {
-        val message = "Suggested answer: ${answer.answer} • ${answer.confidence} confidence\\n${answer.explanation}"
+        val message = "Suggested answer: ${answer.answer} • ${answer.confidence} confidence\n${answer.explanation}"
         sendBroadcast(Intent(ACTION_RESULT).setPackage(packageName).putExtra(EXTRA_MESSAGE, message))
     }
 
