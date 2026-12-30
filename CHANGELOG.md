@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.0] - 2026-12-30
+
+### Added
+- Explicit Android screen-capture consent flow using MediaProjection.
+- One-shot screen capture service with a foreground notification.
+- On-device ML Kit OCR of the captured screen.
+- OCR extraction of the question and A–D options, followed by a Gemini backend request when configured.
+- Suggested answer and explanation returned to the floating panel for the user to review.
+- START now opens Android's screen-capture permission prompt; STOP pauses the assistant.
+
+### Safety and limitations
+- Capture is user-initiated and requires Android's system consent prompt.
+- Screenshots are processed on-device; only extracted text and options are sent to the configured backend.
+- The app does not tap Chrome answer controls or submit answers.
+- OCR may fail on split/wrapped answer options or unusual page layouts; review all results.
+- Full device testing and a successful APK build are still required.
+
+
 All notable project changes are documented here.
 
 ## [0.3.0] - 2026-12-30
