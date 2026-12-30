@@ -92,6 +92,13 @@ private fun ChromeOverlaySetupScreen() {
 
                 Button(
                     onClick = {
+                        context.startActivity(Intent(context, BackendSettingsActivity::class.java))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Configure Gemini backend") }
+
+                Button(
+                    onClick = {
                         overlayAllowed = Settings.canDrawOverlays(context)
                         usageAllowed = hasUsageAccess(context)
                         if (!overlayAllowed || !usageAllowed) {
