@@ -110,11 +110,16 @@ class ScreenCaptureService : Service() {
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         imageReader?.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-            var bitmap: Bitmap? = null
-            try {
-                bitmap = imageToBitmap(image)
+            val bitmap = try {
+                imageToBitmap(image)
             } catch (error: Exception) {
                 image.close()
+                sendStatus("Could not read captured screen: " + (error.message ?: "unknown error"))
+                releaseCaptureResources()
+                stopSelf()
+                return@setOnImageAvailableListener
+            }
+            image.close()
                 sendStatus("Could not read captured screen: " + (error.message ?: "unknown error"))
                 releaseCaptureResources()
                 stopSelf()
@@ -174,33 +179,6 @@ class ScreenCaptureService : Service() {
                 sendStatus("Text recognition failed: " + (error.message ?: "unknown error"))
                 stopSelf()
             }
-    }
-
-    private fun solveRecognizedText(ocrText: String) {
-        val parsed = parseQuestion(ocrText)
-        if (parsed.second.size < 2) {
-            sendStatus("Text captured, but I couldn't identify at least two A–D choices. Keep the whole question and choices visible.")
-            stopSelf()
-            return
-        }
-        val baseUrl = GeminiBackendClient.savedBaseUrl(this)
-        if (baseUrl.isBlank()) {
-            sendStatus("OCR succeeded. Add your deployed Gemini backend URL in app settings.")
-            stopSelf()
-            return
-        }
-        scope.launch {
-            try {
-                val answer = withContext(Dispatchers.IO) {
-                    GeminiBackendClient.solve(baseUrl, parsed.first, parsed.second)
-                }
-                sendAnswer(answer)
-            } catch (error: Exception) {
-                sendStatus("AI request failed: " + (error.message ?: "unknown error"))
-            } finally {
-                stopSelf()
-            }
-        }
     }
 
     private fun solveRecognizedText(ocrText: String) {
