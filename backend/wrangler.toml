@@ -1,0 +1,7 @@
+name = "automatic-quiz-api"
+main = "src/index.js"
+compatibility_date = "2026-12-30"
+
+[vars]
+# Optional comma-separated browser origins. Native Android requests have no Origin header.
+ALLOWED_ORIGINS = ""
