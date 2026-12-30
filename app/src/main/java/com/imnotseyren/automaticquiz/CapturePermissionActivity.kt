@@ -19,6 +19,12 @@ class CapturePermissionActivity : ComponentActivity() {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
             }
             ContextCompat.startForegroundService(this, service)
+        } else {
+            sendBroadcast(
+                Intent(ScreenCaptureService.ACTION_RESULT)
+                    .setPackage(packageName)
+                    .putExtra(ScreenCaptureService.EXTRA_MESSAGE, "Screen-capture permission was cancelled.")
+            )
         }
         finish()
     }
