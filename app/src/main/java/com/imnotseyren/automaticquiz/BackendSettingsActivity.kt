@@ -78,7 +78,7 @@ private fun BackendSettingsScreen() {
                 ) { Text(if (busy) "Testing…" else "Save and test") }
                 Text(status, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "This only checks connectivity. Screen capture, OCR handoff, and live question solving are still being developed. The app does not send screenshots to the backend.",
+                    "This checks backend connectivity and key configuration. Screen capture and OCR run on-device; only extracted question text and choices are sent to the backend. Screenshots are never uploaded.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
