@@ -31,6 +31,6 @@ internal object QuestionTextParser {
             }
         }
 
-        return questionLines.joinToString("\\n").take(6000) to choices
+        return questionLines.joinToString("\n").take(6000) to choices
     }
 }
