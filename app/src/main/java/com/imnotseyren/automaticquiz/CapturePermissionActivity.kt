@@ -18,12 +18,30 @@ class CapturePermissionActivity : ComponentActivity() {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
             }
-            ContextCompat.startForegroundService(this, service)
+            try {
+                ContextCompat.startForegroundService(this, service)
+            } catch (error: Exception) {
+                sendBroadcast(
+                    Intent(ChromeOverlayService.ACTION_CAPTURE_VISIBILITY)
+                        .setPackage(packageName)
+                        .putExtra(ChromeOverlayService.EXTRA_CAPTURE_HIDDEN, false)
+                )
+                sendBroadcast(
+                    Intent(ScreenCaptureService.ACTION_RESULT)
+                        .setPackage(packageName)
+                        .putExtra(ScreenCaptureService.EXTRA_MESSAGE, "Could not start capture service: " + (error.message ?: "unknown error"))
+                )
+            }
         } else {
             sendBroadcast(
                 Intent(ScreenCaptureService.ACTION_RESULT)
                     .setPackage(packageName)
                     .putExtra(ScreenCaptureService.EXTRA_MESSAGE, "Screen-capture permission was cancelled.")
+            )
+            sendBroadcast(
+                Intent(ChromeOverlayService.ACTION_CAPTURE_VISIBILITY)
+                    .setPackage(packageName)
+                    .putExtra(ChromeOverlayService.EXTRA_CAPTURE_HIDDEN, false)
             )
         }
         finish()
