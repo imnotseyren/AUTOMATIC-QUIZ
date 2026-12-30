@@ -31,20 +31,38 @@ class ChromeOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlay: LinearLayout? = null
     private var active = false
+    private var captureInProgress = false
     private var status: TextView? = null
     private var answerRow: LinearLayout? = null
 
     private val monitor = object : Runnable {
         override fun run() {
-            if (foregroundPackage() == CHROME_PACKAGE) showOverlay() else removeOverlay()
+            if (!captureInProgress) {
+                if (foregroundPackage() == CHROME_PACKAGE) showOverlay() else removeOverlay()
+            }
             handler.postDelayed(this, 1200L)
         }
     }
 
     private val captureReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_CAPTURE_VISIBILITY) {
+                captureInProgress = intent.getBooleanExtra(EXTRA_CAPTURE_HIDDEN, false)
+                if (captureInProgress) {
+                    overlay?.visibility = View.GONE
+                } else if (foregroundPackage() == CHROME_PACKAGE) {
+                    if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
+                }
+                return
+            }
             val message = intent?.getStringExtra(ScreenCaptureService.EXTRA_MESSAGE) ?: return
             status?.text = message
+            captureInProgress = false
+            if (foregroundPackage() == CHROME_PACKAGE) {
+                if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
+            } else {
+                removeOverlay()
+            }
         }
     }
 
@@ -78,12 +96,23 @@ class ChromeOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun requestCapturePermission() {
+        sendBroadcast(
+            Intent(ACTION_CAPTURE_VISIBILITY)
+                .setPackage(packageName)
+                .putExtra(EXTRA_CAPTURE_HIDDEN, true)
+        )
         try {
             startActivity(
                 Intent(this, CapturePermissionActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         } catch (_: Exception) {
+            captureInProgress = false
+            sendBroadcast(
+                Intent(ACTION_CAPTURE_VISIBILITY)
+                    .setPackage(packageName)
+                    .putExtra(EXTRA_CAPTURE_HIDDEN, false)
+            )
             status?.text = "Could not open screen-capture permission. Open the app and try again."
         }
     }
@@ -282,6 +311,8 @@ class ChromeOverlayService : Service() {
 
     companion object {
         const val CHROME_PACKAGE = "com.android.chrome"
+        const val ACTION_CAPTURE_VISIBILITY = "com.imnotseyren.automaticquiz.CAPTURE_VISIBILITY"
+        const val EXTRA_CAPTURE_HIDDEN = "capture_hidden"
         private const val CHANNEL_ID = "automatic_quiz_overlay"
         private const val NOTIFICATION_ID = 4101
     }
