@@ -47,7 +47,7 @@ class ChromeOverlayService : Service() {
     private val captureReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_CAPTURE_VISIBILITY) {
-                captureInProgress = intent.getBooleanExtra(EXTRA_CAPTURE_HIDDEN, false)
+                captureInProgress = intent?.getBooleanExtra(EXTRA_CAPTURE_HIDDEN, false) ?: false
                 if (captureInProgress) {
                     overlay?.visibility = View.GONE
                 } else if (foregroundPackage() == CHROME_PACKAGE) {
