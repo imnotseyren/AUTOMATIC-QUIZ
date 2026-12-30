@@ -33,7 +33,6 @@ class ChromeOverlayService : Service() {
     private var active = false
     private var status: TextView? = null
     private var answerRow: LinearLayout? = null
-    private var lastForegroundPackage: String? = null
 
     private val monitor = object : Runnable {
         override fun run() {
@@ -81,23 +80,27 @@ class ChromeOverlayService : Service() {
     private fun foregroundPackage(): String? {
         val manager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val end = System.currentTimeMillis()
-        // Keep enough event history to continue detecting Chrome after it has been open for a while.
         val events = manager.queryEvents(end - 24L * 60L * 60L * 1000L, end)
         val event = UsageEvents.Event()
-        var latestPackage: String? = null
-        var latestTime = 0L
+        var foreground: String? = null
+
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val foregroundEvent = event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+            val resumed = event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                     event.eventType == UsageEvents.Event.ACTIVITY_RESUMED)
-            if (foregroundEvent && event.timeStamp >= latestTime) {
-                latestTime = event.timeStamp
-                latestPackage = event.packageName
+            val backgrounded = event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    (event.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
+                     event.eventType == UsageEvents.Event.ACTIVITY_STOPPED))
+
+            if (resumed) {
+                foreground = event.packageName
+            } else if (backgrounded && foreground == event.packageName) {
+                foreground = null
             }
         }
-        if (latestPackage != null) lastForegroundPackage = latestPackage
-        return lastForegroundPackage
+        return foreground
     }
 
     private fun showOverlay() {
