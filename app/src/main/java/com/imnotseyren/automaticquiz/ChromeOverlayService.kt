@@ -8,7 +8,9 @@ import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -39,8 +41,22 @@ class ChromeOverlayService : Service() {
         }
     }
 
+    private val captureReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val message = intent?.getStringExtra(ScreenCaptureService.EXTRA_MESSAGE) ?: return
+            status?.text = message
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        val filter = IntentFilter(ScreenCaptureService.ACTION_RESULT)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(captureReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(captureReceiver, filter)
+        }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
@@ -55,6 +71,7 @@ class ChromeOverlayService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(monitor)
         removeOverlay()
+        try { unregisterReceiver(captureReceiver) } catch (_: Exception) { }
         super.onDestroy()
     }
 
@@ -102,7 +119,18 @@ class ChromeOverlayService : Service() {
                 active = !active
                 text = if (active) "STOP" else "START"
                 answerRow?.visibility = if (active) View.VISIBLE else View.GONE
-                status?.text = if (active) "Ready for a practice question" else "Assistant paused"
+                if (active) {
+                    status?.text = "Waiting for screen-capture approval…"
+                    try {
+                        startActivity(Intent(this@ChromeOverlayService, CapturePermissionActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {
+                        status?.text = "Could not open screen-capture permission."
+                    }
+                } else {
+                    status?.text = "Assistant paused"
+                    stopService(Intent(this@ChromeOverlayService, ScreenCaptureService::class.java))
+                }
             }
         }
         root.addView(start)
