@@ -8,7 +8,9 @@ An Android utility for personal book and practice questions.
 - User-started Chrome-only floating overlay with START/STOP and A/B/C/D/NEXT controls.
 - Android MediaProjection consent activity and one-shot screen capture foreground service.
 - On-device ML Kit text recognition (OCR).
-- Extraction of question text and A–D answer options, including continuation lines for wrapped choices.\n- Capture timeout and cleanup when Android stops or fails to deliver a frame.\n- The floating panel hides only while the screenshot is taken, then returns while OCR and the backend request continue.
+- Extraction of question text and A–D answer options, including continuation lines for wrapped choices.
+- Capture timeout and cleanup when Android stops or fails to deliver a frame.
+- The floating panel hides only while the screenshot is taken, then returns while OCR and the backend request continue.
 - Gemini backend HTTP client and backend URL health-check settings screen.
 - Cloudflare Worker source using a server-side Gemini API secret.
 
