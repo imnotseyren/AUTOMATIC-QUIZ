@@ -68,7 +68,9 @@ class ChromeOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val filter = IntentFilter(ScreenCaptureService.ACTION_RESULT)
+        val filter = IntentFilter(ScreenCaptureService.ACTION_RESULT).apply {
+            addAction(ACTION_CAPTURE_VISIBILITY)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(captureReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
