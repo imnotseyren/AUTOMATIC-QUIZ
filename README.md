@@ -6,44 +6,50 @@ An Android utility for working through personal book and practice questions.
 
 - Kotlin + Jetpack Compose Android app.
 - User-started foreground service for a floating panel over Google Chrome only.
-- The service checks the foreground app and removes the panel when Chrome is not active.
-- The panel has a draggable handle, START/STOP, A/B/C/D, and NEXT controls.
-- Setup screen guides the user through Android's overlay and usage-access permissions.
-- A persistent notification is shown while the overlay service runs.
+- Draggable panel with START/STOP, A/B/C/D, and NEXT controls.
+- Setup screen for Android overlay and usage-access permissions.
+- Gemini backend settings screen with HTTPS URL storage and a health check.
+- Android HTTP client for the backend's structured practice-question API.
+- Cloudflare Worker backend source with `GET /health` and `POST /solve`.
+
+## Gemini backend
+
+The backend source is in `backend/`. It calls the Gemini Developer API using the secret `GEMINI_API_KEY`, configured on the Worker—not in the APK or GitHub.
+
+See [backend setup](backend/README.md) and [architecture notes](docs/GEMINI_BACKEND.md). The backend must be deployed by an account owner before the Android health check can succeed. Free-tier quotas and eligibility can change.
 
 ## Current limitations
 
-This is an early overlay milestone, not the completed automatic assistant.
+This is not yet the completed automatic assistant.
 
-- The floating controls currently change the panel's local UI state; they do not tap Chrome page controls.
-- MediaProjection screen capture is not yet connected.
-- ML Kit OCR is not yet connected to Chrome screen content.
-- Online Gemini question solving is not yet connected.
-- Automatic answer selection and automatic NEXT behavior are not implemented.
-- No question text or screenshots are uploaded in this build.
+- MediaProjection screen capture is not connected.
+- ML Kit OCR is not connected to Chrome screen content.
+- The overlay does not yet send OCR results to the backend.
+- End-to-end AI solving from the floating overlay is not connected.
+- The A/B/C/D/NEXT controls do not interact with Chrome page elements.
+- No screenshot or question content is captured or uploaded by the current app build.
 
-## Online AI security
+## Privacy and security
 
-The planned online AI integration uses a backend proxy. Do not put a Gemini API key in the Android app, APK, or GitHub repository. Google warns that client-side mobile apps can expose API keys and recommends keeping credentials on a trusted backend. A backend must be configured before online solving can work.
+- Never put a Gemini API key in Android source, Gradle configuration, the APK, or GitHub.
+- The Worker reads the key from its private `GEMINI_API_KEY` secret.
+- Planned flow: screen capture and OCR on-device; only extracted question text and choices are sent to Gemini.
+- Do not send personal or sensitive information.
+- AI responses can be wrong; review explanations and answers.
+- Intended for personal book and practice learning.
 
-## Build requirements
+## Build
 
-- Android Studio with Android SDK 35
-- JDK 17
-- Android 8.0 (API 26) or newer
-
-Build with:
+Requirements: Android SDK 35 and JDK 17.
 
 ```bash
 gradle assembleDebug
 ```
 
-A successful build produces `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Permissions
+## Android permissions
 
-The app requires:
-- Display over other apps, to show the floating controls.
-- Usage access, to detect whether Chrome is the foreground app.
-
-The user starts and stops the service from the app. A persistent notification indicates when it is running.
+- Display over other apps: floating panel.
+- Usage access: detect whether Chrome is in the foreground.
+- Internet: connect to the configured backend.
