@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-31
+
+### Fixed
+- Prevent recycling the full-frame bitmap before ML Kit can read it when Android supplies an image with no row padding.
+- Synchronize first-frame receipt with the capture timeout so a frame arriving during bitmap conversion is not incorrectly reported as a timeout.
+
+
 ## [0.4.1] - 2026-12-31
 
 ### Fixed
