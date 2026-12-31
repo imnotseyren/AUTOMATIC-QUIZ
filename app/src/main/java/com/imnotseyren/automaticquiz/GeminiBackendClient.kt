@@ -31,11 +31,19 @@ object GeminiBackendClient {
         choices.forEach { (letter, value) -> options.put(letter, value) }
         val body = JSONObject().put("question", question).put("choices", options)
         val result = request(baseUrl.trim().trimEnd('/') + "/solve", "POST", body.toString())
-        return PracticeAnswer(
-            result.optString("answer", "UNCERTAIN"),
-            result.optString("explanation", ""),
-            result.optString("confidence", "low")
-        )
+        val answer = result.optString("answer", "UNCERTAIN").uppercase()
+        val confidence = result.optString("confidence", "low").lowercase()
+        val explanation = result.optString("explanation", "").trim()
+        if (answer !in setOf("A", "B", "C", "D", "UNCERTAIN")) {
+            throw IOException("Backend returned an invalid answer label.")
+        }
+        if (confidence !in setOf("high", "medium", "low")) {
+            throw IOException("Backend returned an invalid confidence value.")
+        }
+        if (explanation.isBlank()) {
+            throw IOException("Backend returned no explanation. Please retry.")
+        }
+        return PracticeAnswer(answer, explanation.take(1600), confidence)
     }
 
     private fun request(endpoint: String, method: String, body: String?): JSONObject {
