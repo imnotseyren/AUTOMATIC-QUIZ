@@ -127,11 +127,13 @@ class ChromeOverlayService : Service() {
             captureInProgress = false
             lastStatusMessage = "Could not open screen-capture permission. Open the app and try again."
             sendBroadcast(
-                Intent(ACTION_CAPTURE_VISIBILITY)
+                Intent(ScreenCaptureService.ACTION_RESULT)
                     .setPackage(packageName)
-                    .putExtra(EXTRA_CAPTURE_HIDDEN, false)
+                    .putExtra(
+                        ScreenCaptureService.EXTRA_MESSAGE,
+                        lastStatusMessage
+                    )
             )
-            status?.text = "Could not open screen-capture permission. Open the app and try again."
         }
     }
 
