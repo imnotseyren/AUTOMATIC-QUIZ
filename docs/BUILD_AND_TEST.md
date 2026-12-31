@@ -30,6 +30,8 @@ The Android job uploads `app/build/outputs/apk/debug/app-debug.apk` as the `auto
 - [ ] Approving consent starts the media-projection foreground service without terminating the app.
 - [ ] The panel hides for the captured frame and returns with its active state intact.
 - [ ] Capture timeout, projection stopped, no readable text, OCR failure, and backend failure each show a useful message.
+- [ ] Full-width images and row-padded images both remain valid through bitmap conversion and ML Kit processing.
+- [ ] A frame arriving at the timeout boundary is processed once and does not produce a duplicate timeout result.
 - [ ] OCR extracts standard A-D choices and wrapped option lines from supported practice material.
 - [ ] Only extracted text and choices are sent to the Worker; no bitmap or screenshot is sent.
 - [ ] Worker returns a valid answer, explanation, and confidence for a real practice question.
