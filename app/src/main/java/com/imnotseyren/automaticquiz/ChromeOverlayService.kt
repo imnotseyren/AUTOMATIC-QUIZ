@@ -32,13 +32,14 @@ class ChromeOverlayService : Service() {
     private var overlay: LinearLayout? = null
     private var active = false
     private var captureInProgress = false
+    private var lastStatusMessage = "Assistant paused"
     private var status: TextView? = null
     private var answerRow: LinearLayout? = null
 
     private val monitor = object : Runnable {
         override fun run() {
             if (!captureInProgress) {
-                if (foregroundPackage() == CHROME_PACKAGE) showOverlay() else removeOverlay()
+                if (isChromeForeground()) showOverlay() else removeOverlay()
             }
             handler.postDelayed(this, 1200L)
         }
@@ -47,18 +48,26 @@ class ChromeOverlayService : Service() {
     private val captureReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_CAPTURE_VISIBILITY) {
-                captureInProgress = intent?.getBooleanExtra(EXTRA_CAPTURE_HIDDEN, false) ?: false
-                if (captureInProgress) {
+                val hideForScreenshot = intent.getBooleanExtra(EXTRA_CAPTURE_HIDDEN, false)
+                if (hideForScreenshot) {
+                    captureInProgress = true
                     overlay?.visibility = View.GONE
-                } else if (foregroundPackage() == CHROME_PACKAGE) {
-                    if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
+                } else {
+                    // The frame is captured, but OCR/Gemini are still running. Keep the
+                    // request busy until ACTION_RESULT arrives to prevent overlapping sessions.
+                    lastStatusMessage = "Reading the captured question…"
+                    status?.text = lastStatusMessage
+                    if (isChromeForeground()) {
+                        if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
+                    }
                 }
                 return
             }
             val message = intent?.getStringExtra(ScreenCaptureService.EXTRA_MESSAGE) ?: return
+            lastStatusMessage = message
             status?.text = message
             captureInProgress = false
-            if (foregroundPackage() == CHROME_PACKAGE) {
+            if (isChromeForeground()) {
                 if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
             } else {
                 removeOverlay()
@@ -78,8 +87,18 @@ class ChromeOverlayService : Service() {
             registerReceiver(captureReceiver, filter)
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification())
+        try {
+            createNotificationChannel()
+            startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                "Could not start the floating controls: " + (error.message ?: error.javaClass.simpleName),
+                Toast.LENGTH_LONG
+            ).show()
+            stopSelf()
+            return
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -98,6 +117,12 @@ class ChromeOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun requestCapturePermission() {
+        if (captureInProgress) {
+            lastStatusMessage = "The current question is still processing. Please wait."
+            status?.text = lastStatusMessage
+            return
+        }
+        captureInProgress = true
         sendBroadcast(
             Intent(ACTION_CAPTURE_VISIBILITY)
                 .setPackage(packageName)
@@ -110,12 +135,25 @@ class ChromeOverlayService : Service() {
             )
         } catch (_: Exception) {
             captureInProgress = false
+            lastStatusMessage = "Could not open screen-capture permission. Open the app and try again."
             sendBroadcast(
-                Intent(ACTION_CAPTURE_VISIBILITY)
+                Intent(ScreenCaptureService.ACTION_RESULT)
                     .setPackage(packageName)
-                    .putExtra(EXTRA_CAPTURE_HIDDEN, false)
+                    .putExtra(
+                        ScreenCaptureService.EXTRA_MESSAGE,
+                        lastStatusMessage
+                    )
             )
-            status?.text = "Could not open screen-capture permission. Open the app and try again."
+        }
+    }
+
+    private fun isChromeForeground(): Boolean {
+        return try {
+            foregroundPackage() == CHROME_PACKAGE
+        } catch (error: Exception) {
+            lastStatusMessage = "Usage access is unavailable. Re-enable it in app settings."
+            status?.text = lastStatusMessage
+            false
         }
     }
 
@@ -162,8 +200,13 @@ class ChromeOverlayService : Service() {
         root.addView(dragHandle)
 
         val start = Button(this).apply {
-            text = "START"
+            text = if (active) "STOP" else "START"
             setOnClickListener {
+                if (captureInProgress) {
+                    lastStatusMessage = "The current question is still processing. Please wait."
+                    status?.text = lastStatusMessage
+                    return@setOnClickListener
+                }
                 active = !active
                 text = if (active) "STOP" else "START"
                 answerRow?.visibility = if (active) View.VISIBLE else View.GONE
@@ -171,7 +214,8 @@ class ChromeOverlayService : Service() {
                     status?.text = "Waiting for screen-capture approval…"
                     requestCapturePermission()
                 } else {
-                    status?.text = "Assistant paused"
+                    lastStatusMessage = "Assistant paused"
+                    status?.text = lastStatusMessage
                     stopService(Intent(this@ChromeOverlayService, ScreenCaptureService::class.java))
                 }
             }
@@ -179,7 +223,7 @@ class ChromeOverlayService : Service() {
         root.addView(start)
 
         val statusView = TextView(this).apply {
-            text = "Assistant paused"
+            text = lastStatusMessage
             textSize = 11f
             maxLines = 8
             setTextColor(0xFFFFFFFF.toInt())
@@ -190,7 +234,7 @@ class ChromeOverlayService : Service() {
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
+            visibility = if (active) View.VISIBLE else View.GONE
         }
         answerRow = controls
         val choices = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -205,11 +249,16 @@ class ChromeOverlayService : Service() {
         controls.addView(Button(this).apply {
             text = "NEXT"
             setOnClickListener {
-                if (active) {
-                    status?.text = "Requesting permission for the next capture…"
+                if (captureInProgress) {
+                    lastStatusMessage = "The current question is still processing. Please wait."
+                    status?.text = lastStatusMessage
+                } else if (active) {
+                    lastStatusMessage = "Requesting permission for the next capture…"
+                    status?.text = lastStatusMessage
                     requestCapturePermission()
                 } else {
-                    status?.text = "Tap START before capturing a question."
+                    lastStatusMessage = "Tap START before capturing a question."
+                    status?.text = lastStatusMessage
                 }
             }
         })
@@ -269,7 +318,7 @@ class ChromeOverlayService : Service() {
         overlay = null
         answerRow = null
         status = null
-        active = false
+        // Preserve state while Android's screen-capture consent activity is foregrounded.
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {

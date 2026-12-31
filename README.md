@@ -13,6 +13,8 @@ An Android utility for personal book and practice questions.
 - The floating panel hides only while the screenshot is taken, then returns while OCR and the backend request continue.
 - Gemini backend HTTP client and backend URL health-check settings screen.
 - Cloudflare Worker source using a server-side Gemini API secret.
+- Worker rejects browser-origin calls unless explicitly allowlisted, uses the Gemini API-key header, and bounds its best-effort per-isolate request throttle.
+- The overlay retains its active state and latest result while Android's consent activity temporarily changes the foreground app.
 
 ## Intended flow
 
@@ -34,7 +36,7 @@ An account owner must deploy the Worker and configure its `GEMINI_API_KEY` secre
 - OCR parsing supports standard A–D labels and wrapped option lines, with unit tests for common layouts. Unusual layouts, images, tables, handwritten text, or low-resolution text may still fail.
 - Screen capture is one-shot per START action; Android requires user consent for each capture session.
 - The backend must be deployed and configured before live Gemini answers work.
-- GitHub Actions has successfully built and uploaded the v0.4.0 debug APK. Physical-device testing is still required.
+- GitHub Actions builds the debug APK and runs Android unit tests; a separate job runs the Cloudflare Worker API tests. Passing CI does not replace physical-device testing.
 - The app displays a suggested answer; it does not tap Chrome controls or submit responses.
 - The app is intended for personal book and practice learning, not graded assessments.
 

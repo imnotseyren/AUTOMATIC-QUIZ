@@ -3,12 +3,29 @@
 ## [Unreleased]
 
 ### Fixed
-- Added a timeout and cleanup path when Android does not deliver a captured frame or the user stops projection.
-- Added unit tests for standard choices, wrapped option lines, parenthesized labels, and question line breaks.
-- Hide the floating panel only during the actual screenshot, then restore it while OCR and AI processing continue.
-- Improved OCR parsing to join wrapped answer-choice lines and recognize parenthesized choice labels.
-- Fixed Chrome foreground tracking so the overlay can hide after Chrome moves to the background.
-- Updated setup and backend screens to describe the implemented capture/OCR flow accurately.
+- Guard the complete MediaProjection foreground-service startup path, including notification channel creation and `startForeground`, so Android permission/type failures are reported instead of escaping as an unhandled service exception.
+- Preserve the floating panel's active state, controls, and last result while Android's screen-capture consent activity temporarily moves Chrome out of the foreground.
+- Handle ML Kit recognizer initialization and synchronous processing errors with a visible status message and cleanup.
+- Guard floating-service startup, usage-access checks, and screen-capture consent launch failures so permission/service errors produce user-visible feedback rather than an unhandled exception.
+- Keep the capture operation busy until OCR and Gemini processing finish, preventing rapid taps from starting overlapping capture sessions.
+- Preserve cancellation/error messages when Android restores the floating panel after a permission prompt.
+- Keep capture requests busy through OCR and Gemini processing, preventing rapid taps from starting overlapping MediaProjection sessions.
+- Keep the last status synchronized when the floating panel is recreated.
+- Validate the answer label, confidence value, and explanation returned by the backend before displaying a suggested answer.
+- Send the Gemini API key in the `x-goog-api-key` request header rather than in the request URL.
+- Reject browser-origin Worker requests unless the origin is explicitly allowlisted; native Android requests remain supported.
+- Reject JSON null, arrays, and primitive request bodies with a controlled 400 response instead of allowing malformed input to throw.
+- Expire old in-memory rate-limit entries and bound the map size to reduce memory growth in long-lived Worker isolates.
+- Return distinct, generic responses for quota/rate-limit, temporary provider, and other upstream errors without exposing provider response bodies.
+
+### Tests
+- Added Node.js tests for Worker health, CORS, preflight, unknown routes, malformed/oversized/non-object input, validation, missing secrets, successful Gemini forwarding, secret-header handling, provider errors, malformed model output, and request throttling.
+- Expanded OCR parser tests for lowercase labels, colon/dash separators, false-positive labels, duplicate labels, and input-length limits.
+- Added a separate GitHub Actions job to run Worker tests alongside Android unit tests and APK assembly.
+
+### Documentation
+- Corrected the architecture document to describe the current user-consented cross-app capture and on-device OCR flow.
+- Updated build/test documentation to separate automated checks from physical-device verification.
 
 ## [0.4.0] - 2026-12-30
 

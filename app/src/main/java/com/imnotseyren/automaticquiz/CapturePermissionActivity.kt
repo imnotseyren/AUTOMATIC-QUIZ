@@ -22,14 +22,12 @@ class CapturePermissionActivity : ComponentActivity() {
                 ContextCompat.startForegroundService(this, service)
             } catch (error: Exception) {
                 sendBroadcast(
-                    Intent(ChromeOverlayService.ACTION_CAPTURE_VISIBILITY)
-                        .setPackage(packageName)
-                        .putExtra(ChromeOverlayService.EXTRA_CAPTURE_HIDDEN, false)
-                )
-                sendBroadcast(
                     Intent(ScreenCaptureService.ACTION_RESULT)
                         .setPackage(packageName)
-                        .putExtra(ScreenCaptureService.EXTRA_MESSAGE, "Could not start capture service: " + (error.message ?: "unknown error"))
+                        .putExtra(
+                            ScreenCaptureService.EXTRA_MESSAGE,
+                            "Could not start capture service: " + (error.message ?: error.javaClass.simpleName)
+                        )
                 )
             }
         } else {
@@ -38,18 +36,25 @@ class CapturePermissionActivity : ComponentActivity() {
                     .setPackage(packageName)
                     .putExtra(ScreenCaptureService.EXTRA_MESSAGE, "Screen-capture permission was cancelled.")
             )
-            sendBroadcast(
-                Intent(ChromeOverlayService.ACTION_CAPTURE_VISIBILITY)
-                    .setPackage(packageName)
-                    .putExtra(ChromeOverlayService.EXTRA_CAPTURE_HIDDEN, false)
-            )
         }
         finish()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        capturePermission.launch(manager.createScreenCaptureIntent())
+        try {
+            val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            capturePermission.launch(manager.createScreenCaptureIntent())
+        } catch (error: Exception) {
+            sendBroadcast(
+                Intent(ScreenCaptureService.ACTION_RESULT)
+                    .setPackage(packageName)
+                    .putExtra(
+                        ScreenCaptureService.EXTRA_MESSAGE,
+                        "Could not open Android screen-capture consent: " + (error.message ?: error.javaClass.simpleName)
+                    )
+            )
+            finish()
+        }
     }
 }

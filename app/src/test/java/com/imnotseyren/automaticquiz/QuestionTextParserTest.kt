@@ -43,4 +43,44 @@ class QuestionTextParserTest {
         assertEquals("Question first line\nQuestion second line", parsed.first)
         assertEquals(2, parsed.second.size)
     }
+    @Test
+    fun acceptsLowercaseColonAndDashLabels() {
+        val parsed = QuestionTextParser.parse(
+            "Pick the answer.\na: Alpha\nb- Beta\nc: Gamma"
+        )
+        assertEquals("Alpha", parsed.second["A"])
+        assertEquals("Beta", parsed.second["B"])
+        assertEquals("Gamma", parsed.second["C"])
+    }
+
+    @Test
+    fun doesNotTreatInlineLettersAsChoiceLabels() {
+        val parsed = QuestionTextParser.parse(
+            "What does A represent in this sentence? The answer is not listed."
+        )
+        assertTrue(parsed.second.isEmpty())
+        assertTrue(parsed.first.startsWith("What does A"))
+    }
+
+    @Test
+    fun enforcesQuestionAndChoiceLengthLimits() {
+        val longQuestion = "Q".repeat(7000)
+        val longChoice = "X".repeat(1400)
+        val parsed = QuestionTextParser.parse(
+            "$longQuestion\nA. $longChoice\nB. Valid"
+        )
+        assertEquals(6000, parsed.first.length)
+        assertEquals(1000, parsed.second["A"]?.length)
+        assertEquals("Valid", parsed.second["B"])
+    }
+
+    @Test
+    fun duplicateChoiceLabelUsesLastRecognizedValue() {
+        val parsed = QuestionTextParser.parse(
+            "Question\nA. First\nB. Second\nA. Replacement"
+        )
+        assertEquals("Replacement", parsed.second["A"])
+        assertEquals("Second", parsed.second["B"])
+    }
+
 }
