@@ -162,27 +162,40 @@ class ScreenCaptureService : Service() {
     }
 
     private fun recognize(bitmap: Bitmap) {
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        recognizer.process(InputImage.fromBitmap(bitmap, 0))
-            .addOnSuccessListener { result ->
-                bitmap.recycle()
-                recognizer.close()
-                val text = result.text.trim()
-                if (text.isBlank()) {
-                    sendStatus("No readable text found. Try again with the question fully visible.")
-                    stopSelf()
-                } else {
-                    solveRecognizedText(text)
+        val recognizer = try {
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        } catch (error: Exception) {
+            bitmap.recycle()
+            sendStatus("Could not initialize text recognition: " + (error.message ?: error.javaClass.simpleName))
+            stopSelf()
+            return
+        }
+        try {
+            recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                .addOnSuccessListener { result ->
+                    bitmap.recycle()
+                    recognizer.close()
+                    val text = result.text.trim()
+                    if (text.isBlank()) {
+                        sendStatus("No readable text found. Try again with the question fully visible.")
+                        stopSelf()
+                    } else {
+                        solveRecognizedText(text)
+                    }
                 }
-            }
-            .addOnFailureListener { error ->
-                bitmap.recycle()
-                recognizer.close()
-                sendStatus("Text recognition failed: " + (error.message ?: "unknown error"))
-                stopSelf()
-            }
+                .addOnFailureListener { error ->
+                    bitmap.recycle()
+                    recognizer.close()
+                    sendStatus("Text recognition failed: " + (error.message ?: error.javaClass.simpleName))
+                    stopSelf()
+                }
+        } catch (error: Exception) {
+            bitmap.recycle()
+            recognizer.close()
+            sendStatus("Could not process captured text: " + (error.message ?: error.javaClass.simpleName))
+            stopSelf()
+        }
     }
-
     private fun solveRecognizedText(ocrText: String) {
         val parsed = QuestionTextParser.parse(ocrText)
         if (parsed.second.size < 2) {
