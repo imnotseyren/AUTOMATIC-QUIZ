@@ -39,7 +39,7 @@ class ChromeOverlayService : Service() {
     private val monitor = object : Runnable {
         override fun run() {
             if (!captureInProgress) {
-                if (foregroundPackage() == CHROME_PACKAGE) showOverlay() else removeOverlay()
+                if (isChromeForeground()) showOverlay() else removeOverlay()
             }
             handler.postDelayed(this, 1200L)
         }
@@ -57,7 +57,7 @@ class ChromeOverlayService : Service() {
                     // request busy until ACTION_RESULT arrives to prevent overlapping sessions.
                     lastStatusMessage = "Reading the captured question…"
                     status?.text = lastStatusMessage
-                    if (foregroundPackage() == CHROME_PACKAGE) {
+                    if (isChromeForeground()) {
                         if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
                     }
                 }
@@ -67,7 +67,7 @@ class ChromeOverlayService : Service() {
             lastStatusMessage = message
             status?.text = message
             captureInProgress = false
-            if (foregroundPackage() == CHROME_PACKAGE) {
+            if (isChromeForeground()) {
                 if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
             } else {
                 removeOverlay()
@@ -87,8 +87,18 @@ class ChromeOverlayService : Service() {
             registerReceiver(captureReceiver, filter)
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification())
+        try {
+            createNotificationChannel()
+            startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                "Could not start the floating controls: " + (error.message ?: error.javaClass.simpleName),
+                Toast.LENGTH_LONG
+            ).show()
+            stopSelf()
+            return
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -134,6 +144,16 @@ class ChromeOverlayService : Service() {
                         lastStatusMessage
                     )
             )
+        }
+    }
+
+    private fun isChromeForeground(): Boolean {
+        return try {
+            foregroundPackage() == CHROME_PACKAGE
+        } catch (error: Exception) {
+            lastStatusMessage = "Usage access is unavailable. Re-enable it in app settings."
+            status?.text = lastStatusMessage
+            false
         }
     }
 
