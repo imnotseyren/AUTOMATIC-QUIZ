@@ -89,8 +89,13 @@ export default {
       return json({ error: "A valid JSON request is required." }, 400, origin);
     }
 
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "The request body must be a JSON object." }, 400, origin);
+    }
     const question = typeof body.question === "string" ? body.question.trim() : "";
-    const choices = body.choices && typeof body.choices === "object" ? body.choices : {};
+    const choices = body.choices && typeof body.choices === "object" && !Array.isArray(body.choices)
+      ? body.choices
+      : {};
     if (!question || question.length > MAX_QUESTION_LENGTH) {
       return json({ error: "Question text must contain 1–6000 characters." }, 400, origin);
     }
