@@ -1,30 +1,42 @@
 # Build and test checklist
 
-## Environment
-- Android Studio
+## Automated environment
 - JDK 17
-- Android SDK Platform 35
-- Android device or emulator, API 26+
+- Android SDK Platform 35 and Build Tools 35.0.0
+- Gradle 8.9
+- Node.js 22 for Worker tests
 
-## Build
+## Automated checks
+GitHub Actions runs:
+
 ```bash
-./gradlew assembleDebug
+gradle testDebugUnitTest assembleDebug
 ```
 
-If the Gradle wrapper is not present, open the project in Android Studio and let it create/sync the wrapper, or run `gradle wrapper` with a compatible Gradle installation.
+and, from the `backend/` directory:
 
-## Manual verification
-- [ ] App launches on API 26+.
-- [ ] All 10 practice questions display.
-- [ ] A/B/C/D controls select the corresponding answer.
-- [ ] The control strip can be dragged within the app.
-- [ ] Check answer displays correct/incorrect feedback and explanation.
-- [ ] NEXT is disabled until the answer is checked.
-- [ ] NEXT advances one question at a time.
-- [ ] Question 10 ends the session and no question 11 appears.
-- [ ] Restart begins a new session at question 1.
-- [ ] OCR recognizes visible text from this app's own practice screen.
-- [ ] OCR failure is shown clearly and never becomes a guessed answer.
+```bash
+npm test
+```
+
+The Android job uploads `app/build/outputs/apk/debug/app-debug.apk` as the `automatic-quiz-debug-apk` workflow artifact.
+
+## Physical-device verification
+- [ ] App launches and setup screen renders.
+- [ ] Overlay and usage-access permission granted and denied paths both show understandable feedback.
+- [ ] Overlay starts, appears only while Chrome is foreground, and can be stopped.
+- [ ] START opens Android's system screen-capture consent prompt.
+- [ ] Denying consent restores the overlay and shows a cancellation message.
+- [ ] Approving consent starts the media-projection foreground service without terminating the app.
+- [ ] The panel hides for the captured frame and returns with its active state intact.
+- [ ] Capture timeout, projection stopped, no readable text, OCR failure, and backend failure each show a useful message.
+- [ ] OCR extracts standard A-D choices and wrapped option lines from supported practice material.
+- [ ] Only extracted text and choices are sent to the Worker; no bitmap or screenshot is sent.
+- [ ] Worker returns a valid answer, explanation, and confidence for a real practice question.
+- [ ] Quota exhaustion, transient provider failure, malformed response, offline network, and invalid backend URL are handled.
+- [ ] NEXT starts a new user-consented capture; STOP stops the capture flow.
+- [ ] Repeated START/NEXT, rapid taps, rotating the device, backgrounding Chrome, and closing the app do not leave stale overlays or services.
+- [ ] Android 8 through current supported Android versions are checked where devices/emulators are available.
 
 ## Verification status
-Not yet built or run in this environment. A successful source commit is not evidence of a successful APK build or device test.
+Automated checks are run by GitHub Actions. Device-specific items require a physical Android device or emulator and must not be marked complete based only on a successful build.
