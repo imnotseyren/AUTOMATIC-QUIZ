@@ -32,6 +32,7 @@ class ChromeOverlayService : Service() {
     private var overlay: LinearLayout? = null
     private var active = false
     private var captureInProgress = false
+    private var lastStatusMessage = "Assistant paused"
     private var status: TextView? = null
     private var answerRow: LinearLayout? = null
 
@@ -56,6 +57,7 @@ class ChromeOverlayService : Service() {
                 return
             }
             val message = intent?.getStringExtra(ScreenCaptureService.EXTRA_MESSAGE) ?: return
+            lastStatusMessage = message
             status?.text = message
             captureInProgress = false
             if (foregroundPackage() == CHROME_PACKAGE) {
@@ -162,7 +164,7 @@ class ChromeOverlayService : Service() {
         root.addView(dragHandle)
 
         val start = Button(this).apply {
-            text = "START"
+            text = if (active) "STOP" else "START"
             setOnClickListener {
                 active = !active
                 text = if (active) "STOP" else "START"
@@ -179,7 +181,7 @@ class ChromeOverlayService : Service() {
         root.addView(start)
 
         val statusView = TextView(this).apply {
-            text = "Assistant paused"
+            text = lastStatusMessage
             textSize = 11f
             maxLines = 8
             setTextColor(0xFFFFFFFF.toInt())
@@ -190,7 +192,7 @@ class ChromeOverlayService : Service() {
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
+            visibility = if (active) View.VISIBLE else View.GONE
         }
         answerRow = controls
         val choices = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -269,7 +271,7 @@ class ChromeOverlayService : Service() {
         overlay = null
         answerRow = null
         status = null
-        active = false
+        // Preserve state while Android's screen-capture consent activity is foregrounded.
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
