@@ -35,14 +35,22 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var worker: HandlerThread? = null
-    private var captureTimedOut = false
-    private var frameReceived = false
+    @Volatile private var captureTimedOut = false
+    @Volatile private var frameReceived = false
+    private val captureStateLock = Any()
     private val mainHandler = Handler(mainLooper)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private val captureTimeout = Runnable {
-        if (!frameReceived) {
-            captureTimedOut = true
+        val shouldTimeout = synchronized(captureStateLock) {
+            if (frameReceived || captureTimedOut) {
+                false
+            } else {
+                captureTimedOut = true
+                true
+            }
+        }
+        if (shouldTimeout) {
             sendStatus("Screen capture timed out. Keep Chrome visible and try START again.")
             releaseCaptureResources()
             stopSelf()
@@ -112,6 +120,20 @@ class ScreenCaptureService : Service() {
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         imageReader?.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            val acceptFrame = synchronized(captureStateLock) {
+                if (captureTimedOut || frameReceived) {
+                    false
+                } else {
+                    // Mark the first frame before converting it so the timeout cannot
+                    // race bitmap conversion and report a false timeout.
+                    frameReceived = true
+                    true
+                }
+            }
+            if (!acceptFrame) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
             val bitmap = try {
                 imageToBitmap(image)
             } catch (error: Exception) {
@@ -122,7 +144,6 @@ class ScreenCaptureService : Service() {
                 return@setOnImageAvailableListener
             }
             image.close()
-            frameReceived = true
             // The screenshot is now safely in memory; restore the panel while OCR/AI runs.
             sendBroadcast(
                 Intent(ChromeOverlayService.ACTION_CAPTURE_VISIBILITY)
@@ -156,6 +177,10 @@ class ScreenCaptureService : Service() {
         val paddedWidth = image.width + rowPadding / pixelStride
         val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
         padded.copyPixelsFromBuffer(buffer)
+        // createBitmap may return the original bitmap when the crop covers the
+        // entire image. Recycling padded unconditionally would then recycle the
+        // very bitmap passed to ML Kit.
+        if (paddedWidth == image.width) return padded
         val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
         padded.recycle()
         return cropped
