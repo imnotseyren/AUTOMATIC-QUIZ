@@ -105,8 +105,16 @@ private fun ChromeOverlaySetupScreen() {
                             Toast.makeText(context, "Enable both permissions first.", Toast.LENGTH_LONG).show()
                         } else {
                             val serviceIntent = Intent(context, ChromeOverlayService::class.java)
-                            ContextCompat.startForegroundService(context, serviceIntent)
-                            Toast.makeText(context, "Chrome overlay service started.", Toast.LENGTH_SHORT).show()
+                            try {
+                                ContextCompat.startForegroundService(context, serviceIntent)
+                                Toast.makeText(context, "Chrome overlay service started.", Toast.LENGTH_SHORT).show()
+                            } catch (error: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Could not start overlay: " + (error.message ?: error.javaClass.simpleName),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
