@@ -206,3 +206,33 @@ test("per-client request limit blocks the thirteenth request in a window", async
   );
   assert.equal(limited.status, 429);
 });
+
+test("JSON null and primitive bodies are rejected without crashing the Worker", async () => {
+  for (const body of ["null", "42", '"text"', "[]"]) {
+    const response = await worker.fetch(
+      request("/solve", { method: "POST", body, ip: "192.0.2.20" + String(body.length) }),
+      env
+    );
+    assert.equal(response.status, 400);
+  }
+});
+
+test("unreadable Gemini output is returned as a controlled 502", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    candidates: [{ content: { parts: [{ text: "not-json" }] } }]
+  }), { status: 200 });
+  try {
+    const response = await worker.fetch(
+      request("/solve", {
+        method: "POST",
+        ip: "192.0.2.21",
+        body: JSON.stringify({ question: "Q", choices: { A: "One", B: "Two" } })
+      }),
+      env
+    );
+    assert.equal(response.status, 502);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
