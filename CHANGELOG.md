@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-31
+
 ### Fixed
 - Guard the complete MediaProjection foreground-service startup path, including notification channel creation and `startForeground`, so Android permission/type failures are reported instead of escaping as an unhandled service exception.
 - Preserve the floating panel's active state, controls, and last result while Android's screen-capture consent activity temporarily moves Chrome out of the foreground.
