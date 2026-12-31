@@ -38,11 +38,6 @@ class CapturePermissionActivity : ComponentActivity() {
                     .setPackage(packageName)
                     .putExtra(ScreenCaptureService.EXTRA_MESSAGE, "Screen-capture permission was cancelled.")
             )
-            sendBroadcast(
-                Intent(ChromeOverlayService.ACTION_CAPTURE_VISIBILITY)
-                    .setPackage(packageName)
-                    .putExtra(ChromeOverlayService.EXTRA_CAPTURE_HIDDEN, false)
-            )
         }
         finish()
     }
