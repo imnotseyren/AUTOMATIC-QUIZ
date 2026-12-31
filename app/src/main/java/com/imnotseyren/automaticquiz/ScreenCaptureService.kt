@@ -52,33 +52,35 @@ class ScreenCaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        createNotificationChannel()
-        val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Automatic Quiz is capturing")
-            .setContentText("Capturing one screen for on-device text recognition.")
-            .setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setOngoing(true)
-            .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-
-        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        @Suppress("DEPRECATION")
-        val resultData = if (Build.VERSION.SDK_INT >= 33) {
-            intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
-        } else {
-            intent?.getParcelableExtra(EXTRA_RESULT_DATA)
-        }
-        if (resultCode == 0 || resultData == null) {
-            sendStatus("Screen capture permission was not granted.")
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
+        // Guard every startup step: newer Android versions can reject a foreground-service
+        // type or permission before MediaProjection is created.
         try {
+            createNotificationChannel()
+            val notification = Notification.Builder(this, CHANNEL)
+                .setContentTitle("Automatic Quiz is capturing")
+                .setContentText("Capturing one screen for on-device text recognition.")
+                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setOngoing(true)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+
+            val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
+            @Suppress("DEPRECATION")
+            val resultData = if (Build.VERSION.SDK_INT >= 33) {
+                intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+            } else {
+                intent?.getParcelableExtra(EXTRA_RESULT_DATA)
+            }
+            if (resultCode == 0 || resultData == null) {
+                sendStatus("Screen-capture permission data was missing. Tap START and approve again.")
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, resultData)
             projection?.registerCallback(object : MediaProjection.Callback() {
@@ -92,13 +94,14 @@ class ScreenCaptureService : Service() {
             }, mainHandler)
             startOneShotCapture()
         } catch (error: Exception) {
-            sendStatus("Could not start screen capture: " + (error.message ?: "unknown error"))
+            val detail = error.message?.take(220) ?: error.javaClass.simpleName
+            sendStatus("Screen capture startup failed (" + error.javaClass.simpleName + "): " + detail)
             releaseCaptureResources()
-            stopSelf()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
         }
         return START_NOT_STICKY
     }
-
     private fun startOneShotCapture() {
         val metrics = resources.displayMetrics
         val width = metrics.widthPixels.coerceAtLeast(1)
