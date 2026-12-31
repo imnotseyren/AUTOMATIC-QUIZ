@@ -22,13 +22,20 @@ function allowedOrigin(request, env) {
   const origin = request.headers.get("Origin");
   const configured = (env.ALLOWED_ORIGINS || "").split(",").map(v => v.trim()).filter(Boolean);
   if (!origin) return "*"; // Native Android requests generally have no Origin header.
-  if (configured.length === 0 || configured.includes(origin)) return origin;
-  return null;
+  // This app is a native client. Require an explicit allowlist before enabling browser callers.
+  if (configured.length === 0) return null;
+  return configured.includes(origin) ? origin : null;
 }
 
 function withinBasicRateLimit(request) {
   const key = request.headers.get("CF-Connecting-IP") || "unknown";
   const now = Date.now();
+  // Remove expired entries so a long-lived isolate cannot accumulate old client IPs forever.
+  for (const [ip, window] of requestWindows) {
+    if (now - window.start >= WINDOW_MS) requestWindows.delete(ip);
+  }
+  // Bound memory use if many distinct clients hit the same isolate in one window.
+  if (!requestWindows.has(key) && requestWindows.size >= 2048) return false;
   const entry = requestWindows.get(key);
   if (!entry || now - entry.start >= WINDOW_MS) {
     requestWindows.set(key, { start: now, count: 1 });
@@ -114,10 +121,13 @@ export default {
 
     try {
       const upstream = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent?key=" + encodeURIComponent(env.GEMINI_API_KEY),
+        "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent",
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY
+          },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: {
@@ -130,8 +140,14 @@ export default {
 
       if (!upstream.ok) {
         // Do not return upstream bodies because they may contain account or request details.
-        const status = upstream.status === 429 ? 429 : 502;
-        return json({ error: status === 429 ? "Gemini free-tier quota is temporarily exhausted. Try again later." : "Gemini could not process this question right now." }, status, origin);
+        const status = upstream.status === 429 ? 429 :
+          (upstream.status === 500 || upstream.status === 503 ? 503 : 502);
+        const message = status === 429
+          ? "Gemini quota or request rate limit reached. Try again later."
+          : status === 503
+            ? "Gemini is temporarily busy. Try again later."
+            : "Gemini rejected the request. Check model availability and backend configuration.";
+        return json({ error: message }, status, origin);
       }
 
       const payload = await upstream.json();
