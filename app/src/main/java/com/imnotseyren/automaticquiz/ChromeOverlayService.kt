@@ -214,7 +214,8 @@ class ChromeOverlayService : Service() {
                     status?.text = "Waiting for screen-capture approval…"
                     requestCapturePermission()
                 } else {
-                    status?.text = "Assistant paused"
+                    lastStatusMessage = "Assistant paused"
+                    status?.text = lastStatusMessage
                     stopService(Intent(this@ChromeOverlayService, ScreenCaptureService::class.java))
                 }
             }
@@ -252,10 +253,12 @@ class ChromeOverlayService : Service() {
                     lastStatusMessage = "The current question is still processing. Please wait."
                     status?.text = lastStatusMessage
                 } else if (active) {
-                    status?.text = "Requesting permission for the next capture…"
+                    lastStatusMessage = "Requesting permission for the next capture…"
+                    status?.text = lastStatusMessage
                     requestCapturePermission()
                 } else {
-                    status?.text = "Tap START before capturing a question."
+                    lastStatusMessage = "Tap START before capturing a question."
+                    status?.text = lastStatusMessage
                 }
             }
         })
