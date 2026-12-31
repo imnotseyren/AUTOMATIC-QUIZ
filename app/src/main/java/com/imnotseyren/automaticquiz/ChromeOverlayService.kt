@@ -48,11 +48,18 @@ class ChromeOverlayService : Service() {
     private val captureReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == ACTION_CAPTURE_VISIBILITY) {
-                captureInProgress = intent?.getBooleanExtra(EXTRA_CAPTURE_HIDDEN, false) ?: false
-                if (captureInProgress) {
+                val hideForScreenshot = intent.getBooleanExtra(EXTRA_CAPTURE_HIDDEN, false)
+                if (hideForScreenshot) {
+                    captureInProgress = true
                     overlay?.visibility = View.GONE
-                } else if (foregroundPackage() == CHROME_PACKAGE) {
-                    if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
+                } else {
+                    // The frame is captured, but OCR/Gemini are still running. Keep the
+                    // request busy until ACTION_RESULT arrives to prevent overlapping sessions.
+                    lastStatusMessage = "Reading the captured question…"
+                    status?.text = lastStatusMessage
+                    if (foregroundPackage() == CHROME_PACKAGE) {
+                        if (overlay == null) showOverlay() else overlay?.visibility = View.VISIBLE
+                    }
                 }
                 return
             }
@@ -100,6 +107,12 @@ class ChromeOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun requestCapturePermission() {
+        if (captureInProgress) {
+            lastStatusMessage = "The current question is still processing. Please wait."
+            status?.text = lastStatusMessage
+            return
+        }
+        captureInProgress = true
         sendBroadcast(
             Intent(ACTION_CAPTURE_VISIBILITY)
                 .setPackage(packageName)
@@ -112,6 +125,7 @@ class ChromeOverlayService : Service() {
             )
         } catch (_: Exception) {
             captureInProgress = false
+            lastStatusMessage = "Could not open screen-capture permission. Open the app and try again."
             sendBroadcast(
                 Intent(ACTION_CAPTURE_VISIBILITY)
                     .setPackage(packageName)
@@ -166,6 +180,11 @@ class ChromeOverlayService : Service() {
         val start = Button(this).apply {
             text = if (active) "STOP" else "START"
             setOnClickListener {
+                if (captureInProgress) {
+                    lastStatusMessage = "The current question is still processing. Please wait."
+                    status?.text = lastStatusMessage
+                    return@setOnClickListener
+                }
                 active = !active
                 text = if (active) "STOP" else "START"
                 answerRow?.visibility = if (active) View.VISIBLE else View.GONE
@@ -207,7 +226,10 @@ class ChromeOverlayService : Service() {
         controls.addView(Button(this).apply {
             text = "NEXT"
             setOnClickListener {
-                if (active) {
+                if (captureInProgress) {
+                    lastStatusMessage = "The current question is still processing. Please wait."
+                    status?.text = lastStatusMessage
+                } else if (active) {
                     status?.text = "Requesting permission for the next capture…"
                     requestCapturePermission()
                 } else {
