@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Fixed
+- Guard the entire MediaProjection foreground-service startup path so Android permission/type exceptions are reported in the overlay instead of crashing the service without a diagnostic.
+- Include the exception class and a shortened error message in the on-screen status to make physical-device troubleshooting possible.
+
+### Fixed
 - Added a timeout and cleanup path when Android does not deliver a captured frame or the user stops projection.
 - Added unit tests for standard choices, wrapped option lines, parenthesized labels, and question line breaks.
 - Hide the floating panel only during the actual screenshot, then restore it while OCR and AI processing continue.
